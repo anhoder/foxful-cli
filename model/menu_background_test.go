@@ -261,3 +261,61 @@ func TestMainViewPaintsAppBackgroundInCenterEverything(t *testing.T) {
 		}
 	}
 }
+
+// TestMenuRowsPaintRightEdge guards issue #676: a menu row shorter than the
+// window was padded with unstyled spaces by the surrounding block join, so the
+// trailing cells (4 columns in single-column and narrow dual-column layouts)
+// stayed transparent and showed the terminal background as a black block.
+func TestMenuRowsPaintRightEdge(t *testing.T) {
+	cases := []struct {
+		name string
+		w    int
+		dual bool
+	}{
+		{"dual-narrow", 88, true},
+		{"dual-wide", 89, true},
+		{"single", 88, false},
+		{"single-wide", 120, false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			th := style.DefaultDarkTheme()
+			th.AppBackground = style.Highlight{Bg: lipgloss.Color("#222222")}
+			style.SetStyleSet(style.NewStyleSet(th))
+			t.Cleanup(func() { style.SetStyleSet(style.NewStyleSet(style.DefaultDarkTheme())) })
+
+			items := make([]MenuItem, 20)
+			for i := range items {
+				items[i] = MenuItem{Title: "每日推荐歌曲", Subtitle: "歌手"}
+			}
+			options := DefaultOptions()
+			options.WhetherDisplayTitle = false
+			options.DualColumn = tc.dual
+			options.MainMenu = &mockMenu{key: "main", items: items}
+			options.MainMenuTitle = &MenuItem{Title: "网易云音乐"}
+
+			const h = 30
+			app := NewApp(options)
+			app.windowWidth = tc.w
+			app.windowHeight = h
+			main := NewMain(app, options)
+			app.main = main
+			_, _ = main.Update(tea.WindowSizeMsg{Width: tc.w, Height: h}, app)
+
+			screen := renderMainToScreen(main.View(app), tc.w, h)
+			for y := main.menuListStartRow; y < main.menuBottomRow && y < h; y++ {
+				for x := range tc.w {
+					cell := screen.CellAt(x, y)
+					if cell == nil || cell.Width == 0 {
+						continue
+					}
+					if isCellTransparent(cell.Style.Bg) {
+						t.Fatalf("menu row %d cell (%d,%d) content=%q has transparent background",
+							y, x, y, cell.Content)
+					}
+				}
+			}
+		})
+	}
+}
