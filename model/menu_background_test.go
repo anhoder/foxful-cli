@@ -205,3 +205,59 @@ func TestStatusBarAndBackButtonPaintAppBackground(t *testing.T) {
 		t.Fatalf("back button not found on title row %d; test would not exercise the separator", titleRow)
 	}
 }
+
+// TestMainViewPaintsAppBackgroundInCenterEverything guards the centered layout:
+// the title row and the centered menu rows pad their leading/trailing cells
+// explicitly, so those cells must carry the app background instead of falling
+// back to the terminal background. Previously layout.Place and lipgloss
+// width padding emitted unstyled spaces, which produced vertical background
+// holes in the menu rows and the title row.
+func TestMainViewPaintsAppBackgroundInCenterEverything(t *testing.T) {
+	th := style.DefaultLightTheme()
+	th.AppBackground = style.Highlight{Bg: lipgloss.Color("#FAF0C8")}
+	style.SetStyleSet(style.NewStyleSet(th))
+	t.Cleanup(func() { style.SetStyleSet(style.NewStyleSet(style.DefaultDarkTheme())) })
+
+	// Mixed title widths and subtitles so entries truncate, pad and scroll.
+	titles := []string{"条条大路通", "Echoes", "光的翅膀", "Kag Chuu", "归人",
+		"乔洋,周林枞", "愿望", "小石头和孩子们", "月无眠", "枫叶"}
+	items := make([]MenuItem, len(titles))
+	for i, title := range titles {
+		items[i] = MenuItem{Title: title, Subtitle: "歌手"}
+	}
+
+	options := DefaultOptions()
+	options.WhetherDisplayTitle = false
+	options.DualColumn = true
+	options.CenterEverything = true
+	options.MainMenu = &mockMenu{key: "main", items: items}
+	options.MainMenuTitle = &MenuItem{Title: "网易云音乐"}
+
+	const w, h = 120, 30
+	app := NewApp(options)
+	app.windowWidth = w
+	app.windowHeight = h
+	main := NewMain(app, options)
+	app.main = main
+	_, _ = main.Update(tea.WindowSizeMsg{Width: w, Height: h}, app)
+
+	// Enter a submenu so the centered title row renders the back button.
+	main.menuStack.Push(&menuStackItem{menuTitle: &MenuItem{Title: "网易云音乐"}})
+	main.menuTitle = &MenuItem{Title: "每日推荐歌曲"}
+
+	screen := renderMainToScreen(main.View(app), w, h)
+	titleRow := main.menuTitleY()
+	for y := range screen.Lines {
+		for x := range screen.Lines[y] {
+			cell := screen.CellAt(x, y)
+			if cell == nil || cell.Width == 0 {
+				continue
+			}
+			if isCellTransparent(cell.Style.Bg) {
+				t.Fatalf("cell (%d,%d) content=%q has transparent background; "+
+					"centered layout would show terminal/cover bleed-through "+
+					"(title row %d)", x, y, cell.Content, titleRow)
+			}
+		}
+	}
+}
