@@ -239,3 +239,25 @@ func TestNotificationActionHoverClearsOutsideWithoutBlockingPage(t *testing.T) {
 		t.Fatal("leaving hovered action did not request a rerender")
 	}
 }
+
+func TestNotificationPositionAvoidsStatusBar(t *testing.T) {
+	topOptions := DefaultOptions()
+	topOptions.StatusBar = &DefaultStatusBar{}
+	topOptions.StatusBarPosition = StatusBarTop
+	topOptions.WhetherDisplayTitle = false
+	topApp := NewApp(topOptions)
+
+	if _, y := topApp.computeNotificationPosition(AnchorTopRight, 80, 12, 30, 4, 0, 1); y < 1 {
+		t.Fatalf("top notification y = %d, want below the status bar row 0", y)
+	}
+
+	bottomOptions := DefaultOptions()
+	bottomOptions.StatusBar = &DefaultStatusBar{}
+	bottomOptions.StatusBarPosition = StatusBarBottom
+	bottomApp := NewApp(bottomOptions)
+
+	_, y := bottomApp.computeNotificationPosition(AnchorBottomRight, 80, 12, 30, 4, 0, 1)
+	if got := y + 4; got > 10 {
+		t.Fatalf("bottom notification ends at row %d, want above the status bar row 11", got)
+	}
+}

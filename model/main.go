@@ -260,11 +260,9 @@ func (m *Main) computeTitleStartRow() int {
 			titleStartRow = 2
 		}
 	} else if !m.options.WhetherDisplayTitle && m.menuStartRow > 1 {
-		if m.menuStartRow > 3 {
-			titleStartRow = m.menuStartRow - 3
-		} else {
-			titleStartRow = 2
-		}
+		// Keep at least one blank line between the top bar and the menu title;
+		// menuStartRow == 4 used to collapse the gap to zero.
+		titleStartRow = max(2, m.menuStartRow-3)
 	}
 	return titleStartRow
 }
@@ -416,15 +414,15 @@ func (m *Main) Update(msg tea.Msg, a *App) (Page, tea.Cmd) {
 		if m.statusBar != nil {
 			bottomHeight++
 		}
+		// A menu page must never claim more rows than remain above the reserved
+		// bottom area: on short terminals the menu yields rows to the playbar
+		// and lyrics instead of pushing them off-screen.
+		maxEntries := (msg.Height - m.menuStartRow - bottomHeight) * m.getNumColumns()
+		maxEntries = max(maxEntries, 1)
 		if m.options.DynamicRowCount {
-			maxEntries := (msg.Height - m.menuStartRow - bottomHeight) * m.getNumColumns()
-			if maxEntries > 10 {
-				m.menuPageSize = maxEntries
-			} else {
-				m.menuPageSize = 10
-			}
+			m.menuPageSize = maxEntries
 		} else {
-			m.menuPageSize = 10
+			m.menuPageSize = min(10, maxEntries)
 		}
 
 		// Compute actual menu list start row and bottom row for hit-testing
@@ -462,6 +460,11 @@ func (m *Main) Update(msg tea.Msg, a *App) (Page, tea.Cmd) {
 			maxPage := int(math.Ceil(float64(len(m.menuList)) / float64(m.menuPageSize)))
 			if m.menuCurPage > maxPage {
 				m.menuCurPage = maxPage
+			}
+			// A smaller page can leave the selection past the current page end;
+			// follow it so the highlighted item stays visible after a resize.
+			if m.selectedIndex >= m.menuCurPage*m.menuPageSize {
+				m.menuCurPage = m.selectedIndex/m.menuPageSize + 1
 			}
 		}
 		return m, a.RerenderCmd(true)
@@ -1790,7 +1793,13 @@ func (m *Main) getPageStartIndex() int {
 }
 
 func (m *Main) getMaxIndexWidth() int {
-	return int(math.Log10(float64((m.menuPageSize*m.menuCurPage)-1))) + 1
+	// A page holding one entry ends at index 0; log10(0) is -Inf and would
+	// corrupt the Sprintf format string used for menu items.
+	lastIndex := m.menuPageSize*m.menuCurPage - 1
+	if lastIndex <= 0 {
+		return 1
+	}
+	return int(math.Log10(float64(lastIndex))) + 1
 }
 
 // backButtonWidth is the display width of the back button icon including padding.
