@@ -431,7 +431,7 @@ func (m *Main) Update(msg tea.Msg, a *App) (Page, tea.Cmd) {
 		// Leading rows before the menu list:
 		// - Title bar (if displayed): 1 row
 		// - Status bar at top (if configured): 1 row (replaces title bar, same layout effect)
-		// - Filler blank lines: strings.Repeat("\n", titleStartRow-1) → getLines produces titleStartRow parts
+		// - Filler blank rows: titleStartRow-1 rows (a single "" is one row)
 		// - Menu title: 1 row
 		// - Gap "": empty string renders as 1 visual row in JoinVertical
 		leadingRows := 0
@@ -444,7 +444,7 @@ func (m *Main) Update(msg tea.Msg, a *App) (Page, tea.Cmd) {
 			leadingRows++
 		}
 		if titleStartRow > 1 {
-			leadingRows += titleStartRow
+			leadingRows += titleStartRow - 1
 		}
 		leadingRows += 2 // menu title (1) + gap "" (1 visual row, see line 429)
 
@@ -555,7 +555,9 @@ func (m *Main) View(a *App) string {
 
 		// Vertical gap to menu title row.
 		if titleStartRow > 1 {
-			sections = append(sections, strings.Repeat("\n", max(0, titleStartRow-1)))
+			// A section with N newlines renders N+1 rows, so N-2 newlines give
+			// exactly titleStartRow-1 blank rows (an empty string is one row).
+			sections = append(sections, strings.Repeat("\n", max(0, titleStartRow-2)))
 		}
 		sections = append(sections, m.menuTitleViewContent(a, mt))
 
@@ -1808,16 +1810,19 @@ const backButtonWidth = 2 // "←"
 // menuTitleY returns the 0-indexed Y position of the menu title row in the
 // rendered output. Used for mouse hit-testing the back button.
 func (m *Main) menuTitleY() int {
-	y := m.computeTitleStartRow()
+	// titleStartRow > 1 contributes titleStartRow-1 blank rows; row 0 is
+	// occupied by the title bar or top status bar when either is shown.
+	blanks := 0
+	if titleStartRow := m.computeTitleStartRow(); titleStartRow > 1 {
+		blanks = titleStartRow - 1
+	}
 	if m.options.WhetherDisplayTitle {
-		y++
+		blanks++
 	}
-	// When status bar is at top, it occupies row 0 like the title bar does,
-	// so menu title row must account for it even though WhetherDisplayTitle is forced false.
 	if m.statusBar != nil && m.options.StatusBarPosition == StatusBarTop {
-		y++
+		blanks++
 	}
-	return y
+	return blanks
 }
 
 // isOverBackButton checks if the given screen position falls within the back
