@@ -73,6 +73,11 @@ type Options struct {
 	InitHook  func(a *App)
 	CloseHook func(a *App)
 
+	// WindowResizeHook runs after the new window size is recorded and before
+	// the active page receives the resize, so callers can adjust layout options
+	// (e.g. BottomHeight) consumed in the same frame.
+	WindowResizeHook func(width, height int)
+
 	// UnknownMsgHandler optionally dispatches messages that Main.Update does
 	// not recognize. When nil, behavior is unchanged (unknown messages are
 	// ignored). When a Page is returned, the App switches to that page

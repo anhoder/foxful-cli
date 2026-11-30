@@ -137,3 +137,35 @@ func TestComputeTitleStartRowKeepsGap(t *testing.T) {
 		}
 	}
 }
+
+type resizeHookPage struct{}
+
+func (*resizeHookPage) IgnoreQuitKeyMsg(tea.KeyMsg) bool       { return false }
+func (*resizeHookPage) Type() PageType                         { return "resize-hook" }
+func (p *resizeHookPage) Update(tea.Msg, *App) (Page, tea.Cmd) { return p, nil }
+func (*resizeHookPage) View(*App) string                       { return "" }
+func (*resizeHookPage) Msg() tea.Msg                           { return nil }
+
+func TestAppResizeHookAndMainSync(t *testing.T) {
+	options := DefaultOptions()
+	options.MainMenu = &mockMenu{key: "resize-hook", items: []MenuItem{{Title: "a"}, {Title: "b"}}}
+	options.MainMenuTitle = &MenuItem{Title: "Main"}
+
+	var gotWidth, gotHeight int
+	options.WindowResizeHook = func(w, h int) {
+		gotWidth, gotHeight = w, h
+	}
+
+	app := NewApp(options)
+	app.main = NewMain(app, options)
+	app.setPage(&resizeHookPage{})
+
+	_, _ = app.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+
+	if gotWidth != 80 || gotHeight != 24 {
+		t.Fatalf("resize hook = %dx%d, want 80x24", gotWidth, gotHeight)
+	}
+	if got, want := app.Main().MenuStartColumn(), 16; got != want {
+		t.Fatalf("Main MenuStartColumn = %d, want %d while custom page is active", got, want)
+	}
+}

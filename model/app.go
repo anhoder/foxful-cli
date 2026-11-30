@@ -282,6 +282,9 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, returnCmd tea.Cmd) {
 	case tea.WindowSizeMsg:
 		a.windowHeight = msgWithType.Height
 		a.windowWidth = msgWithType.Width
+		if a.options.WindowResizeHook != nil {
+			a.options.WindowResizeHook(msgWithType.Width, msgWithType.Height)
+		}
 	case tea.BackgroundColorMsg:
 		// Response to RequestBackgroundColor() issued in Init(). Seeds the
 		// initial light/dark detection before the first user interaction.
@@ -431,9 +434,20 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, returnCmd tea.Cmd) {
 		// updating while a modal is open.
 	}
 
+	pageBefore := a.page
 	page, cmd := a.page.Update(msg, a)
 	if page != nil {
 		a.setPage(page)
+	}
+	// Main is not on the page stack while a custom page is active, but it caches
+	// resize-dependent layout and forwards resize to components. Keep it in sync
+	// so returning from a custom page uses the current terminal size.
+	if ws, ok := msg.(tea.WindowSizeMsg); ok && pageBefore != nil &&
+		pageBefore.Type() != PtMain && a.main != nil {
+		_, mainCmd := a.main.Update(ws, a)
+		if mainCmd != nil {
+			cmd = tea.Batch(cmd, mainCmd)
+		}
 	}
 	return a, cmd
 }
