@@ -5,7 +5,34 @@ import (
 	"testing"
 
 	"github.com/anhoder/foxful-cli/style"
+	"github.com/charmbracelet/x/ansi"
 )
+
+// TestPopupTitleRendersFullText verifies every grapheme of a title reaches the
+// top border. The pinned ultraviolet StyledString.Lines used to return only the
+// first cell, and wide glyphs previously overlapped, so CJK titles rendered as
+// a single character or a corrupted fragment.
+func TestPopupTitleRendersFullText(t *testing.T) {
+	for _, title := range []string{"帮助", "v5.0.0 更新日志", "Help 帮助"} {
+		t.Run(title, func(t *testing.T) {
+			popup, err := NewPopup(PopupSpec{
+				Title:     title,
+				Content:   "content",
+				MaxWidth:  80,
+				MaxHeight: 10,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			rendered := popup.render(style.NewStyleSet(style.DefaultDarkTheme()).Popup)
+			top := strings.Split(ansi.Strip(rendered.content), "\n")[0]
+			if !strings.Contains(top, title) {
+				t.Fatalf("top border %q does not contain full title %q", top, title)
+			}
+		})
+	}
+}
 
 // TestPopupCJKTitleWidthDoesNotExpandBorder verifies that CJK (wide) characters
 // in the popup title do not push the top border wider than the rest of the frame.
