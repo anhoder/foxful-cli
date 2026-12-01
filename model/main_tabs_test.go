@@ -2,6 +2,8 @@ package model
 
 import (
 	"testing"
+
+	"github.com/anhoder/foxful-cli/symbol"
 )
 
 // mockMenu is a simple test menu implementation
@@ -285,9 +287,10 @@ func TestMainBuildBreadcrumb(t *testing.T) {
 	main := NewMain(app, ops)
 	app.main = main
 
-	// No submenu: breadcrumb = "Dashboard > Home"
+	// No submenu: breadcrumb joins the tab and its menu title.
 	breadcrumb := main.buildBreadcrumb()
-	expected := "Dashboard > Home"
+	separator := symbolSurround(symbol.Get(symbol.BreadcrumbSeparator))
+	expected := "Dashboard" + separator + "Home"
 	if breadcrumb.Title != expected {
 		t.Errorf("Expected breadcrumb '%s', got '%s'", expected, breadcrumb.Title)
 	}
@@ -298,9 +301,9 @@ func TestMainBuildBreadcrumb(t *testing.T) {
 	})
 	main.menuTitle = &MenuItem{Title: "Project Alpha"}
 
-	// With submenu: breadcrumb = "Dashboard > Projects > Project Alpha"
+	// With submenu, every ancestor is joined by the same separator.
 	breadcrumb = main.buildBreadcrumb()
-	expected = "Dashboard > Projects > Project Alpha"
+	expected = "Dashboard" + separator + "Projects" + separator + "Project Alpha"
 	if breadcrumb.Title != expected {
 		t.Errorf("Expected breadcrumb '%s', got '%s'", expected, breadcrumb.Title)
 	}

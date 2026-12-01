@@ -22,17 +22,16 @@ func TestSelectedMenuEntryKeepsFinalContentCharacter(t *testing.T) {
 		selectedIndex: 0,
 	}
 
-	plain := ansi.Strip(m.formatEntry(&m.menuList[0], 0, 20))
-	rightSep := style.DefaultDarkTheme().MenuSelectedSepRight
+	plain := ansi.Strip(m.formatEntry(&m.menuList[0], 0, 30))
+	rightSep := style.CurrentStyleSet().MenuSelectedSepRight
 	if !strings.Contains(plain, "0123456789ABC") {
 		t.Fatalf("selected entry lost final content character: %q", plain)
 	}
 	if !strings.HasSuffix(plain, rightSep) {
 		t.Fatalf("selected entry does not end with right separator: %q", plain)
 	}
-	wantWidth := 20 + runewidth.StringWidth(rightSep)
-	if runewidth.StringWidth(plain) != wantWidth {
-		t.Fatalf("selected entry width = %d, want %d: %q", runewidth.StringWidth(plain), wantWidth, plain)
+	if runewidth.StringWidth(plain) != 30 {
+		t.Fatalf("selected entry width = %d, want 30: %q", runewidth.StringWidth(plain), plain)
 	}
 }
 
@@ -50,7 +49,7 @@ func TestSelectedMenuEntryUsesRightSeparatorForTrailingPadding(t *testing.T) {
 	}
 
 	plain := ansi.Strip(m.formatEntry(&m.menuList[0], 0, 20))
-	if !strings.HasSuffix(plain, style.DefaultDarkTheme().MenuSelectedSepRight) {
+	if !strings.HasSuffix(plain, style.CurrentStyleSet().MenuSelectedSepRight) {
 		t.Fatalf("selected entry does not end with right separator: %q", plain)
 	}
 	if !strings.Contains(plain, "song") {
