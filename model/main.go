@@ -1376,6 +1376,7 @@ func (m *Main) centeredMenuView(a *App, lines int) string {
 		}
 		rows = append(rows, row)
 	}
+	m.decorateMenuEdges(a, rows, rowStartColumn)
 	return layout.JoinVertical(lipgloss.Left, rows...)
 }
 
@@ -1407,6 +1408,51 @@ func (m *Main) centeredEntryLength(a *App, titleLengths []int) int {
 	return entryLength
 }
 
+// menuScrollEdges reports whether pages exist before or after the current one.
+func (m *Main) menuScrollEdges() (up, down bool) {
+	pageSize := max(m.menuPageSize, 1)
+	pages := max(1, (len(m.menuList)+pageSize-1)/pageSize)
+	return m.menuCurPage > 1, m.menuCurPage < pages
+}
+
+// decorateMenuEdges marks the first and last visible rows when the list
+// continues beyond the current page. The glyph occupies the blank margin left
+// of the row so item cells and mouse hit-testing keep their geometry.
+func (m *Main) decorateMenuEdges(a *App, rows []string, rowStart int) {
+	if len(rows) == 0 || rowStart <= 0 {
+		return
+	}
+	up, down := m.menuScrollEdges()
+	if !up && !down {
+		return
+	}
+	ss := style.CurrentStyleSet()
+	apply := func(row string, key symbol.Key) string {
+		glyph := symbol.Get(key)
+		width := ansi.StringWidth(glyph)
+		col := rowStart - width - 1
+		if glyph == "" || width <= 0 || col < 0 {
+			return row
+		}
+		marker := ss.Muted.Inherit(ss.AppBackground).Render(glyph)
+		return ansi.Cut(row, 0, col) + marker + ansi.Cut(row, col+width, a.WindowWidth())
+	}
+	if len(rows) == 1 {
+		if down {
+			rows[0] = apply(rows[0], symbol.ScrollDown)
+		} else {
+			rows[0] = apply(rows[0], symbol.ScrollUp)
+		}
+		return
+	}
+	if up {
+		rows[0] = apply(rows[0], symbol.ScrollUp)
+	}
+	if down {
+		rows[len(rows)-1] = apply(rows[len(rows)-1], symbol.ScrollDown)
+	}
+}
+
 func (m *Main) menuListView(a *App) string {
 	var menuListBuilder strings.Builder
 	if m.options.DynamicRowCount {
@@ -1432,6 +1478,7 @@ func (m *Main) menuListView(a *App) string {
 		for i := 0; i < lines; i++ {
 			menuLines = append(menuLines, m.menuLineView(a, i))
 		}
+		m.decorateMenuEdges(a, menuLines, max(0, m.menuStartColumn-4))
 		menuListBuilder.WriteString(strings.Join(menuLines, "\n"))
 	}
 
