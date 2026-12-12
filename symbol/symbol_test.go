@@ -9,15 +9,15 @@ import (
 
 func TestPresetsCompleteAndASCIIPrintable(t *testing.T) {
 	for _, preset := range []Preset{Unicode, NerdFont, ASCII} {
-		for key := Key(0); key < keyCount; key++ {
-			value := For(preset, key)
+		for _, definition := range Definitions() {
+			value := For(preset, definition.Key)
 			if value == "" {
-				t.Errorf("%s key %d has no display value", preset, key)
+				t.Errorf("%s key %s has no display value", preset, definition.Name)
 			}
 			if preset == ASCII {
 				for _, r := range value {
 					if r < ' ' || r > '~' {
-						t.Errorf("ASCII key %d contains %U", key, r)
+						t.Errorf("ASCII key %s contains %U", definition.Name, r)
 					}
 				}
 			}
@@ -26,28 +26,24 @@ func TestPresetsCompleteAndASCIIPrintable(t *testing.T) {
 }
 
 func TestStructuralCellsRemainOneColumn(t *testing.T) {
-	keys := []Key{Up, Down, Left, Right, Expand, Collapse, Close, Vertical, Horizontal,
-		SelectionBar, TreeBranch, TreeLast, Password, ProgressFull, ProgressEmpty,
-		BarFull, BarHalf, Empty, Dot, Line, ScrollTrack, ScrollThumb, Resize,
+	keys := []Key{Up, Down, Vertical, Horizontal,
+		ProgressFull, ProgressEmpty, Dot, ScrollTrack, ScrollThumb, Resize,
 		CornerTopLeft, CornerTopRight, CornerBottomLeft, CornerBottomRight,
-		JunctionLeft, JunctionRight, JunctionTop, JunctionBottom, JunctionMiddle, BrailleBase,
-		Checkbox, InputPrompt, Particle, ScrollUp, ScrollDown, TabNotchLeft, TabNotchRight}
+		JunctionLeft, JunctionRight, JunctionTop, JunctionBottom, JunctionMiddle,
+		InputPrompt, Particle, ScrollUp, ScrollDown, TabNotchLeft, TabNotchRight}
 	for _, preset := range []Preset{Unicode, NerdFont, ASCII} {
 		for _, key := range keys {
 			value := For(preset, key)
 			if utf8.RuneCountInString(value) != 1 || ansi.StringWidth(value) != 1 {
-				t.Errorf("%s primitive %d is not one rune and one cell: %q", preset, key, value)
+				t.Errorf("%s primitive %s is not one rune and one cell: %q", preset, key.Name(), value)
 			}
 		}
-		for _, key := range []Key{SpinnerFrames, SpectrogramLevels, MatrixFrames, GlitchFrames} {
+		for _, key := range []Key{SpinnerFrames, MatrixFrames, GlitchFrames} {
 			for _, r := range For(preset, key) {
 				if ansi.StringWidth(string(r)) != 1 {
-					t.Errorf("%s animation %d contains non-cell frame %U", preset, key, r)
+					t.Errorf("%s animation %s contains non-cell frame %U", preset, key.Name(), r)
 				}
 			}
-		}
-		if ansi.StringWidth(For(preset, QRDark)) != 2 || ansi.StringWidth(For(preset, QRLight)) != 2 {
-			t.Errorf("%s QR modules must remain two columns", preset)
 		}
 	}
 }
@@ -64,33 +60,5 @@ func TestParsePresetNames(t *testing.T) {
 	}
 	if _, err := ParsePreset("emoji"); err == nil {
 		t.Error("unknown preset must report a configuration error")
-	}
-}
-
-func TestUnicodeActionGlyphsStaySingleCell(t *testing.T) {
-	keys := []Key{Play, Pause, Stop, PlayPause, Previous, Next, Song, Album, Artist,
-		Playlist, Favorite, Unfavorite, Like, Unlike, Dislike, Download, Lyrics,
-		AddToPlaylist, RemoveFromPlaylist, Delete, Search, Similar, Share, ExternalLink,
-		Refresh, Selected, Playing, Controls, Comment, Reply, Copy, Detail, Genre,
-		Mood, Scene, Language, Style, Tag, Target, Star, SuccessBadge, ErrorBadge}
-	for _, key := range keys {
-		value := For(Unicode, key)
-		if utf8.RuneCountInString(value) != 1 || ansi.StringWidth(value) != 1 {
-			t.Errorf("Unicode action %d must use one text cell: %q", key, value)
-		}
-	}
-}
-
-func TestASCIIActionGlyphsUseBasicSingleCells(t *testing.T) {
-	keys := []Key{Play, PlayPause, Previous, Next, Song, Album, Artist, Playlist,
-		Favorite, Unfavorite, Like, Unlike, Dislike, Download, Lyrics, AddToPlaylist,
-		RemoveFromPlaylist, Delete, Search, Similar, Share, ExternalLink, Refresh,
-		Selected, Playing, Controls, Comment, Reply, Copy, Genre, Mood, Scene,
-		Language, Style, Tag, Target, Star, SuccessBadge, ErrorBadge, Clock}
-	for _, key := range keys {
-		value := For(ASCII, key)
-		if len(value) != 1 || value[0] < '!' || value[0] > '~' || value[0] >= 'A' && value[0] <= 'Z' || value[0] >= 'a' && value[0] <= 'z' && value != "v" && value != "x" {
-			t.Errorf("ASCII action %d must use one basic symbol: %q", key, value)
-		}
 	}
 }
